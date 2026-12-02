@@ -1,0 +1,48 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual environments
+.venv/
+venv/
+env/
+ENV/
+
+# Trained model binaries (kept local; .gitkeep preserved)
+models/*.joblib
+models/*.pkl
+models/*.json
+
+# SQLite database files
+*.db
+*.sqlite
+*.sqlite3
+database/*.db
+
+# Downloaded / temporary datasets
+dataset/*.csv
+dataset/*.tsv
+dataset/*.zip
+dataset/SMSSpamCollection
+dataset/readme
+
+# IDE & OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Test & coverage artifacts
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Environment variables & secrets
+.env
+.env.*
+*.key
+*.pem
+
+# Streamlit local secrets
+.streamlit/secrets.toml
