@@ -31,3 +31,10 @@ def test_a_wildcard_origin_is_rejected(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("SPAMSHIELD_CORS_ORIGINS", '["*"]')
     with pytest.raises(ValidationError, match="origin"):
         Settings(_env_file=None)
+
+
+@pytest.mark.parametrize("value", ['["*"]', '["not-an-address"]', '["10.0.0.0/99"]'])
+def test_trusted_proxies_must_be_addresses(monkeypatch: pytest.MonkeyPatch, value: str) -> None:
+    monkeypatch.setenv("SPAMSHIELD_TRUSTED_PROXIES", value)
+    with pytest.raises(ValidationError, match="trusted_proxies"):
+        Settings(_env_file=None)

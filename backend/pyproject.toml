@@ -99,6 +99,7 @@ modules = ["spamshield.system", "spamshield.detection"]
 name = "Core does not depend on features or entry points"
 type = "layers"
 layers = [
+    "spamshield.__main__",
     "spamshield.main | spamshield.worker",
     "spamshield.system | spamshield.detection",
     "spamshield.core",

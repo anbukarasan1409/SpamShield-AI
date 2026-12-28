@@ -1,4 +1,4 @@
-"""API entry point. Start it with `uvicorn spamshield.main:app`."""
+"""API entry point. Start it with `python -m spamshield`."""
 
 from __future__ import annotations
 
