@@ -1,6 +1,6 @@
 # ADR-0001: Evolve into a modular monolith
 
-**Status:** Proposed
+**Status:** Accepted
 **Date:** 2026-12-28
 **Deciders:** Project maintainers
 
@@ -43,6 +43,6 @@ The two workloads that behave differently from ordinary requests are background 
 
 ## Action items
 
-1. [ ] Create the backend package and module layout (Phase 1).
-2. [ ] Add an import rule that stops modules reaching into each other's internals (Phase 1).
+1. [x] Create the backend package and module layout (Phase 1).
+2. [x] Add an import rule that stops modules reaching into each other's internals (Phase 1).
 3. [ ] Put inference behind an interface (Phase 4).

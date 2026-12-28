@@ -4,8 +4,8 @@ The plan from the current application to the platform. One phase is completed at
 
 | Phase | Outcome | Status |
 |---|---|---|
-| 0. Audit and foundation | Current state, target and plan are documented | In review |
-| 1. Platform foundation | New frontend, API, database, queue and CI run together | Not started |
+| 0. Audit and foundation | Current state, target and plan are documented | Done |
+| 1. Platform foundation | New frontend, API, database, queue and CI run together | In review |
 | 2. Design system and frontend | Complete black-and-white interface and landing page | Not started |
 | 3. Identity and guest mode | Guests, accounts, organisations and tenant isolation | Not started |
 | 4. Detection and ML platform | Structured results from versioned models | Not started |
@@ -19,7 +19,7 @@ Deployment and domains are discussed after Phase 9. Nothing is deployed before t
 
 ## Adjustments recommended by the audit
 
-These change the order of some work, not the scope.
+These change the order of some work, not the scope. They were approved with Phase 0 and are included in Phase 1.
 
 1. **Fix five defects in the current code at the start of Phase 1:** S1, D1, D2, D3 and D4. The new backend will call the same code, so it would inherit them.
 2. **Add a thin `/api/v1/detections` endpoint in Phase 1.** The landing page in Phase 2 is built around a working analysis, but detection is not integrated until Phase 4. An adapter over the existing engine closes that gap without placeholder results. Phase 4 then replaces what is behind the endpoint.

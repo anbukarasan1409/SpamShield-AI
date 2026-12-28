@@ -1,6 +1,6 @@
 # ADR-0002: Build beside the legacy application
 
-**Status:** Proposed
+**Status:** Accepted
 **Date:** 2026-12-28
 **Deciders:** Project maintainers
 
@@ -52,6 +52,6 @@ Legacy code receives bug and security fixes only.
 
 ## Action items
 
-1. [ ] Create `backend/` and `web/` (Phase 1).
-2. [ ] Write the adapter and tests that pin its behaviour (Phase 1).
+1. [x] Create `backend/` and `web/` (Phase 1).
+2. [x] Write the adapter and tests that pin its behaviour (Phase 1).
 3. [ ] Agree a parity checklist and removal date for the legacy application (Phase 7).

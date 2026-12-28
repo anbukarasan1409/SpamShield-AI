@@ -1,6 +1,6 @@
 # Target architecture
 
-A proposal for the platform the [roadmap](../roadmap/README.md) builds towards. None of it exists yet. The reasoning behind the main choices is in the [decision records](../decisions/README.md).
+The platform the [roadmap](../roadmap/README.md) builds towards. After Phase 1, the web application, API, worker, PostgreSQL and Redis run together with the `core` and `system` modules and a thin `detection` module. Everything else on this page is still planned. The reasoning behind the main choices is in the [decision records](../decisions/README.md).
 
 ## Shape
 
@@ -37,6 +37,7 @@ Each module owns its tables and exposes a service interface. A module calls anot
 | Module | Responsibility | Built from | Phase |
 |---|---|---|---|
 | `core` | Settings, logging, errors, request IDs, database session, rate limiting | New | 1 |
+| `system` | Health, readiness and worker monitoring | New | 1 |
 | `detection` | Text and URL analysis, evidence, result contract | `ml_engine/`, rule lists in `config.py` | 1 (thin), 4 (full) |
 | `identity` | Guests, users, sessions, organisations, roles | New | 3 |
 | `intelligence` | Provider interface, caching, health, normalised verdicts | New | 5 |

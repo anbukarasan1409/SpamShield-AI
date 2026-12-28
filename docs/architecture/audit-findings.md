@@ -1,12 +1,27 @@
 # Audit findings
 
-Findings from the Phase 0 audit of commit `192346d`. Nothing here has been fixed yet. The Phase column says when each item is planned; see the [roadmap](../roadmap/README.md).
+Findings from the Phase 0 audit of commit `192346d`. The tables describe the code as it was then. [Status](#status) says what has been fixed since. The Phase column says when each item is planned; see the [roadmap](../roadmap/README.md).
 
 **Basis** says how a finding was established: *reproduced* means it was observed by running the code, *read* means it comes from reading the source only.
 
-## Fix first
+## Status
 
-Five findings affect the current application in ways that matter before any new feature work: S1, D1, D2, D3 and D4. They are small, local fixes, and the new platform will reuse the same code.
+Updated at the end of Phase 1.
+
+| Finding | Status |
+|---|---|
+| S1, D1, D2, D3, D4 | Fixed, with regression tests |
+| S7 | Fixed |
+| M3 | Fixed. A failed download is logged. |
+| T1, T3, T6 | Fixed |
+| M5, T9 | Contained by pinned versions. The deprecated calls remain in legacy code. |
+| S5 | Fixed for the new backend, which never downloads data. The legacy application still does so without a checksum. |
+| S6 | Fixed for the new backend. In the legacy application, analysis time is now linear, but there are still no rate limits. |
+| S10 | Fixed for the new backend. The legacy API still allows every origin. |
+| T2 | Fixed for the new code. Legacy code is covered by tests in CI, but not by linting or typing. |
+| T7, T8 | Do not apply to the new backend. In the legacy application, T7 remains and only failures are logged. |
+| S12 | Open. No fixed `pillow` release exists yet. CI ignores this one advisory by name, and the new backend does not use `pillow`. |
+| Everything else | Open, planned for the phase shown |
 
 ## Security
 
@@ -25,7 +40,7 @@ Five findings affect the current application in ways that matter before any new 
 | S11 | Low | **The settings page shows absolute server paths.** | Read | Legacy only |
 | S12 | Low | **One dependency advisory:** `pillow` 13.0.0, CVE-2026-137940, through Streamlit. No fixed version is listed. | Reproduced (pip-audit) | 1 |
 
-Until S1 to S3 are resolved, run the current application on a trusted machine only and do not expose it to the internet.
+Until S2 and S3 are resolved, run the current application on a trusted machine only and do not expose it to the internet.
 
 No server-side request forgery risk exists today, because the application never fetches the URLs it analyses. That property should be kept.
 

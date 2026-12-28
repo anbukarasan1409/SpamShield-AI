@@ -1,6 +1,6 @@
 # ADR-0003: Release models explicitly
 
-**Status:** Proposed
+**Status:** Accepted
 **Date:** 2026-12-28
 **Deciders:** Project maintainers
 
@@ -17,7 +17,7 @@ Training and serving become separate, and a model is something that is released.
 - **Training** is a command that a person or a scheduled job runs. It checks the dataset against a recorded checksum and fails if they differ. It never substitutes other data.
 - **A release** is an immutable directory with the artifact and a manifest: version, checksum, dataset fingerprint, split method, library versions and evaluation results.
 - **Serving** loads one configured version, and only if the checksum matches. It never trains or downloads anything.
-- **Without a model**, the service starts, reports that it is not ready, and still returns heuristic evidence. The result states that no model was used.
+- **Without a model**, the service starts, reports the model as unavailable, and still returns heuristic evidence. The result states that no model was used.
 - **Every stored result** records the model version.
 
 A demo model can be built with one documented command. It is marked as a demo in every result.
@@ -47,6 +47,6 @@ The legacy application keeps its current behaviour, except that a failed downloa
 
 ## Action items
 
-1. [ ] Load models without automatic training in the new backend (Phase 1).
+1. [x] Load models without automatic training in the new backend (Phase 1).
 2. [ ] Define the manifest and the release command (Phase 4).
 3. [ ] Decide how official models are distributed, after confirming the dataset licence (Phase 4).

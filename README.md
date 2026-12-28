@@ -7,9 +7,28 @@
 
 **SpamShield AI** is a full-stack cybersecurity and machine learning threat analytics platform designed to detect SMS and Email spam, phishing attempts, and financial scams with transparent Explainable AI (XAI), separate heuristic URL/domain checks, SQLite audit persistence, and a FastAPI REST service.
 
-> **Project status:** SpamShield AI is being developed into an open-source threat investigation platform. This README describes the application as it works today. See the [roadmap](docs/roadmap/README.md) for what is planned and the [audit findings](docs/architecture/audit-findings.md) for known limitations.
+> **Project status:** SpamShield AI is being developed into an open-source threat investigation platform. Two applications live here for now:
 >
-> The current application has no authentication and stores analysed messages by default. Run it on a trusted machine and do not expose it to the internet.
+> - **The new platform** in `backend/` and `web/`. It runs, but its interface is still a status page. [Try it with Docker](#new-platform).
+> - **The legacy application**, a Streamlit interface that does everything described below. It stays until the platform covers the same features.
+>
+> Neither has accounts yet, and the legacy application stores analysed messages by default. Run them on a trusted machine and do not expose them to the internet. See the [roadmap](docs/roadmap/README.md) and the [known limitations](docs/architecture/audit-findings.md).
+
+## New platform
+
+With Docker installed, start everything and build the demo model:
+
+```bash
+docker compose up --build --detach --wait
+```
+
+```bash
+docker compose run --rm api python -m spamshield.detection.demo_model
+```
+
+Open <http://localhost:3000>, or the API documentation at <http://localhost:8000/api/docs>. The [development guide](docs/development.md) covers running it without Docker.
+
+The rest of this README describes the legacy application.
 
 ---
 
@@ -84,6 +103,11 @@ SMS phishing (*smishing*) and malicious email campaigns continue to grow in soph
 
 ```text
 SpamShield-AI/
+│
+├── backend/                      # New platform: API, worker, migrations
+├── web/                          # New platform: Next.js application
+├── compose.yaml                  # Runs the new platform
+├── scripts/smoke-test.sh         # Checks a running stack
 │
 ├── app.py                        # Streamlit entry point & navigation shell
 ├── config.py                     # Paths, ML hyperparameters, security heuristics
@@ -222,7 +246,10 @@ Screenshots will be added with the new interface.
 
 | Document | Contents |
 |---|---|
-| [Current state](docs/architecture/current-state.md) | How the application works today |
+| [Development guide](docs/development.md) | Running, testing and changing the code |
+| [Configuration](docs/configuration.md) | Every setting |
+| [API](docs/api.md) | Response format, detection results, error codes |
+| [Current state](docs/architecture/current-state.md) | How the legacy application worked at the start of the project |
 | [Audit findings](docs/architecture/audit-findings.md) | Known security issues, defects and technical debt |
 | [Test baseline](docs/architecture/test-baseline.md) | Test, lint and model results to compare against |
 | [Target architecture](docs/architecture/target-architecture.md) | Where the platform is heading |
