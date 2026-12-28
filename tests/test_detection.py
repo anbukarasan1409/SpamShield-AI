@@ -4,22 +4,12 @@ from __future__ import annotations
 
 from pathlib import Path
 
-import pandas as pd
 import pytest
-from pydantic import ValidationError
+from fastapi.testclient import TestClient
 
-from api.main import (
-    BatchPredictRequest,
-    PredictRequest,
-    get_stats,
-    health_check,
-    predict_multiple,
-    predict_single,
-)
-from config import MODEL_PATH
+from config import DB_PATH, MODEL_PATH
 from database.db_manager import (
     clear_detection_history,
-    get_active_model_info,
     get_dashboard_stats,
     get_detection_history,
     init_db,
@@ -28,38 +18,24 @@ from database.db_manager import (
 )
 from ml_engine.predict import (
     analyze_security_heuristics,
-    invalidate_model_cache,
     load_model_bundle,
     predict_batch,
     predict_message,
 )
-from ml_engine.train import ensure_demo_dataset, train_and_select_model
 
 
 @pytest.fixture(scope="module")
 def isolated_env(tmp_path_factory: pytest.TempPathFactory) -> tuple[Path, Path]:
-    """Provide a module-scoped trained model and SQLite DB for fast isolated tests."""
-    tmp_path = tmp_path_factory.mktemp("spamshield_test")
-    db_file = tmp_path / "test_spamshield.db"
+    """Provide the trained demo model and an empty SQLite database."""
+    db_file = tmp_path_factory.mktemp("spamshield_test") / "test_spamshield.db"
     init_db(db_file)
+    return MODEL_PATH, db_file
 
-    if MODEL_PATH.exists():
-        # Reuse existing trained model artifact without retraining
-        return MODEL_PATH, db_file
 
-    demo_csv = ensure_demo_dataset(tmp_path / "demo.csv")
-    df = pd.read_csv(demo_csv)
-    model_file = tmp_path / "test_model.joblib"
-    invalidate_model_cache()
-    train_and_select_model(
-        df=df,
-        dataset_name="Test Demo Dataset",
-        dataset_source="pytest fixture",
-        is_demo=True,
-        model_path=model_file,
-        db_path=db_file,
-    )
-    return model_file, db_file
+def test_suite_never_uses_the_working_copy_state() -> None:
+    repo_root = Path(__file__).resolve().parent.parent
+    assert repo_root not in MODEL_PATH.parents
+    assert repo_root not in DB_PATH.parents
 
 
 def test_model_loading_and_metadata(isolated_env: tuple[Path, Path]) -> None:
@@ -161,35 +137,42 @@ def test_database_operations_crud(isolated_env: tuple[Path, Path], tmp_path: Pat
     assert get_dashboard_stats(db_path=db_file)["total_analyzed"] == 0
 
 
-def test_fastapi_endpoints() -> None:
-    health_data = health_check()
-    assert health_data["database_ready"] is True
-    assert health_data["model_loaded"] is True
+def test_api_reports_a_loaded_model(api_client: TestClient) -> None:
+    health = api_client.get("/health")
+    assert health.status_code == 200
+    assert health.json()["database_ready"] is True
+    assert health.json()["model_loaded"] is True
+    assert health.json()["is_demo_model"] is True
 
-    stats_data = get_stats()
-    assert "detection_stats" in stats_data
+    assert "detection_stats" in api_client.get("/stats").json()
 
-    pred_data = predict_single(
-        PredictRequest(
-            message="URGENT! Claim your $5000 lottery prize now at http://prize-claim.xyz",
-            channel="SMS",
-            save_history=False,
-        )
+
+def test_api_classifies_a_single_message(api_client: TestClient) -> None:
+    response = api_client.post(
+        "/predict",
+        json={
+            "message": "URGENT! Claim your $5000 lottery prize now at http://prize-claim.xyz",
+            "channel": "SMS",
+            "save_history": False,
+        },
     )
-    assert pred_data["prediction"] in {"Spam", "Legitimate"}
-    assert 0.0 <= pred_data["spam_probability"] <= 1.0
+    assert response.status_code == 200
+    assert response.json()["prediction"] == "Spam"
+    assert 0.0 <= response.json()["spam_probability"] <= 1.0
 
-    with pytest.raises(ValidationError):
-        PredictRequest(message="   ", channel="SMS")
 
-    batch_data = predict_multiple(
-        BatchPredictRequest(
-            messages=[
-                "See you at 5pm for coffee",
-                "Win FREE cash now! Click http://bit.ly/free-cash",
-            ],
-            channel="SMS",
-            save_history=False,
-        )
+def test_api_rejects_blank_messages(api_client: TestClient) -> None:
+    assert api_client.post("/predict", json={"message": "   "}).status_code == 422
+
+
+def test_api_classifies_a_batch(api_client: TestClient) -> None:
+    response = api_client.post(
+        "/predict/batch",
+        json={
+            "messages": ["See you at 5pm for coffee", "Win FREE cash now! Click http://bit.ly/free-cash"],
+            "channel": "SMS",
+            "save_history": False,
+        },
     )
-    assert batch_data["total_processed"] == 2
+    assert response.status_code == 200
+    assert response.json()["total_processed"] == 2

@@ -22,7 +22,8 @@ _FALLBACK_STOPWORDS = frozenset(
 )
 
 _URL_PATTERN = re.compile(r"(https?://\S+|www\.\S+)", re.IGNORECASE)
-_EMAIL_PATTERN = re.compile(r"\b[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
+# The lookbehind lets matching start only once per run of characters, which keeps it linear.
+_EMAIL_PATTERN = re.compile(r"(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}\b")
 _PHONE_PATTERN = re.compile(r"(?:\+?\d[\d\s\-().]{6,}\d)")
 _CURRENCY_PATTERN = re.compile(r"(?:[$£€₹]\s?\d+(?:[.,]\d+)?|\b\d+(?:[.,]\d+)?\s?(?:usd|eur|gbp|inr)\b)", re.IGNORECASE)
 _PUNCT_PATTERN = re.compile(r"[^\w\s]")

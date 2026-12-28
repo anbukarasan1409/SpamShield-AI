@@ -1,0 +1,4 @@
+# Test tools for the legacy application.
+-r requirements.in
+httpx>=0.27.0
+pytest>=8.3.0

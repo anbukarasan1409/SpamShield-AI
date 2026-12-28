@@ -2,12 +2,16 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent
-DATASET_DIR = BASE_DIR / "dataset"
-MODELS_DIR = BASE_DIR / "models"
-DATABASE_DIR = BASE_DIR / "database"
+
+# Everything the application writes goes under STATE_DIR. Tests and containers override it.
+STATE_DIR = Path(os.environ.get("SPAMSHIELD_STATE_DIR") or BASE_DIR)
+DATASET_DIR = STATE_DIR / "dataset"
+MODELS_DIR = STATE_DIR / "models"
+DATABASE_DIR = STATE_DIR / "database"
 
 DB_PATH = DATABASE_DIR / "spamshield.db"
 MODEL_PATH = MODELS_DIR / "spamshield_model.joblib"
@@ -149,6 +153,24 @@ SUSPICIOUS_TLDS = frozenset(
         ".icu",
     }
 )
+
+# Links written without http:// are recognised by their ending. These endings are
+# distinctive enough on their own ("evil.xyz")...
+LINK_TLDS_WITHOUT_PATH = frozenset(
+    "com net org biz io xyz icu tk ml ga cf gq".split()
+)
+# ...while these are also words, file types or rare, so they need a path ("example.work/login").
+LINK_TLDS_REQUIRING_PATH = frozenset(
+    (
+        "info co app dev ai me tv cc ly gl gd gy gov edu mil int eu "
+        "uk us ca au nz ie de fr es it nl be ch at se no dk fi pl cz pt gr ro hu "
+        "ru su ua by kz tr il ae sa za ng ke in pk bd lk cn hk tw jp kr sg my id th vn ph "
+        "br mx ar cl pe to sh st pw ws "
+        "shop site online store live link club vip pro space website tech cloud page bank loan "
+        "win bid date stream download review party trade cam cyou sbs cfd quest monster bond "
+        "help today life world fun lol one"
+    ).split()
+) | {tld.removeprefix(".") for tld in SUSPICIOUS_TLDS}
 
 BRAND_IMPERSONATION_TOKENS = (
     "paypal",

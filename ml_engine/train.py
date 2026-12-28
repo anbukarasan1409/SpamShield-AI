@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+import logging
 import zipfile
 from datetime import datetime, timezone
 from pathlib import Path
@@ -29,6 +30,8 @@ from database.db_manager import save_model_run
 from ml_engine.evaluation import evaluate_model, select_best_model
 from ml_engine.feature_extraction import build_tfidf_vectorizer
 from ml_engine.preprocessing import batch_clean_texts, normalize_dataset_columns
+
+logger = logging.getLogger(__name__)
 
 _DEMO_MESSAGES: list[tuple[str, str]] = [
     # Legitimate SMS & Email examples (including benign URLs to prevent URL bias)
@@ -173,8 +176,8 @@ def load_training_dataset(allow_download: bool = True) -> tuple[pd.DataFrame, di
                 "dataset_source": f"UCI ML Repository ({UCI_SMS_ZIP_URL})",
                 "is_demo": False,
             }
-        except Exception:
-            pass
+        except Exception as exc:
+            logger.warning("Could not download the UCI dataset, using the 70-row demo dataset instead: %s", exc)
 
     demo_path = ensure_demo_dataset(DEMO_DATASET_CSV)
     df = pd.read_csv(demo_path, encoding="utf-8")

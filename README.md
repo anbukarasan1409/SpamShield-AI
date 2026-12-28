@@ -87,7 +87,8 @@ SpamShield-AI/
 │
 ├── app.py                        # Streamlit entry point & navigation shell
 ├── config.py                     # Paths, ML hyperparameters, security heuristics
-├── requirements.txt              # Python dependencies
+├── requirements.in, .txt         # Python dependencies: direct, and fully pinned
+├── requirements-dev.in, .txt     # The same plus test tools
 ├── README.md                     # Project documentation
 ├── .gitignore                    # Git exclusion rules
 ├── LICENSE                       # MIT License
@@ -104,6 +105,7 @@ SpamShield-AI/
 ├── ml_engine/
 │   ├── __init__.py
 │   ├── preprocessing.py          # Text cleaning, validation, dataset normalization
+│   ├── urls.py                   # Finds links in message text
 │   ├── feature_extraction.py     # TF-IDF (unigrams/bigrams) & lexical telemetry
 │   ├── evaluation.py             # Accuracy, Precision, Recall, F1, Confusion Matrix
 │   ├── train.py                  # Split, CV selection, Joblib training
@@ -140,8 +142,12 @@ SpamShield-AI/
 │
 └── tests/
     ├── __init__.py
+    ├── conftest.py               # Isolated state and demo model for the suite
+    ├── test_detection.py         # ML, heuristic, SQLite, and FastAPI tests
+    ├── test_highlighting.py      # Safe rendering of untrusted message text
     ├── test_preprocessing.py     # Preprocessing & dataset normalization tests
-    └── test_detection.py         # ML, heuristic, SQLite, and FastAPI tests
+    ├── test_training_data.py     # Dataset selection
+    └── test_url_heuristics.py    # Link detection and assessment
 ```
 
 ---
@@ -200,9 +206,9 @@ uvicorn api.main:app --host 0.0.0.0 --port 8000
 - Batch Predict: `POST http://localhost:8000/predict/batch`
 
 ### Execute Pytest Suite
-Train a model first. On a fresh clone without one, `test_fastapi_endpoints` fails.
+The suite trains its own demo model in a temporary directory and does not touch your model or history.
 ```bash
-python -m ml_engine.train
+pip install -r requirements-dev.txt
 pytest -v
 ```
 
@@ -229,7 +235,7 @@ Contributions are welcome! To contribute:
 1. Fork the repository and create a feature branch (`git checkout -b feat/your-feature`).
 2. Follow PEP 8 style guidelines and keep functions modular with type hints.
 3. Add or update `pytest` tests in `tests/` for any new functionality.
-4. Train a model with `python -m ml_engine.train`, then run `pytest -v` and ensure all tests pass before opening a Pull Request.
+4. Install `requirements-dev.txt`, then run `pytest -v` and ensure all tests pass before opening a Pull Request.
 5. Never commit virtual environments (`.venv/`), SQLite databases (`*.db`), or secrets.
 
 ## 12. License

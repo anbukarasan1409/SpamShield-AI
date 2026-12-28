@@ -4,10 +4,13 @@ from __future__ import annotations
 
 import html
 import re
+from collections.abc import Iterator
 from typing import Any
 
 import numpy as np
 from sklearn.pipeline import Pipeline
+
+from ml_engine.urls import find_links
 
 
 def explain_prediction(
@@ -108,55 +111,75 @@ def explain_prediction(
     }
 
 
+_SPAN_OPENING_TAGS = {
+    "url": '<span class="hl-url" title="Detected URL">',
+    "security": '<span class="hl-sec" title="Heuristic Security Indicator">',
+    "model": '<span class="hl-ml" title="ML Spam-Contributing Term">',
+}
+_SEMANTIC_TOKENS = frozenset({"urltoken", "emailtoken", "moneytoken", "phonetoken"})
+
+
+def find_highlight_spans(
+    raw_text: str,
+    xai_terms: list[str],
+    security_keywords: list[str],
+    urls_found: list[str],
+) -> list[tuple[int, int, str]]:
+    """Return sorted, non-overlapping (start, end, kind) positions within the original text.
+
+    Links take precedence over security keywords, which take precedence over model terms.
+    """
+    keywords = {k.lower() for k in security_keywords if len(k) >= 2}
+    model_terms = {
+        term
+        for term in xai_terms
+        if len(term) >= 3 and " " not in term and term not in _SEMANTIC_TOKENS and term.lower() not in keywords
+    }
+    wanted_urls = set(urls_found)
+    candidates = [
+        *((link.start, link.end, "url") for link in find_links(raw_text) if link.text in wanted_urls),
+        *((m.start(), m.end(), "security") for m in _find_whole_words(raw_text, keywords)),
+        *((m.start(), m.end(), "model") for m in _find_whole_words(raw_text, model_terms)),
+    ]
+
+    taken = bytearray(len(raw_text))
+    spans: list[tuple[int, int, str]] = []
+    for start, end, kind in candidates:
+        if any(taken[start:end]):
+            continue
+        taken[start:end] = b"\x01" * (end - start)
+        spans.append((start, end, kind))
+    return sorted(spans)
+
+
+def _find_whole_words(raw_text: str, terms: set[str]) -> Iterator[re.Match[str]]:
+    """Match any of the terms as whole words, preferring longer phrases."""
+    if not terms:
+        return iter(())
+    alternatives = "|".join(re.escape(term) for term in sorted(terms, key=len, reverse=True))
+    return re.finditer(rf"(?<!\w)(?:{alternatives})(?!\w)", raw_text, re.IGNORECASE)
+
+
 def render_highlighted_html(
     raw_text: str,
     xai_terms: list[str],
     security_keywords: list[str],
     urls_found: list[str],
 ) -> str:
-    """Render safe HTML with color-coded highlights for XAI spam terms, security keywords, and URLs."""
-    escaped = html.escape(raw_text)
+    """Render the message as safe HTML with links, security keywords and model terms marked.
 
-    # Highlight URLs first with cyan pill
-    for url in sorted(set(urls_found), key=len, reverse=True):
-        esc_url = html.escape(url)
-        escaped = re.sub(
-            re.escape(esc_url),
-            f'<span class="hl-url" title="Detected URL">{esc_url}</span>',
-            escaped,
-            flags=re.IGNORECASE,
-        )
-
-    # Highlight heuristic security keywords with amber/red tag
-    combined_keywords = sorted(
-        set(k for k in security_keywords if k and len(k) >= 2),
-        key=len,
-        reverse=True,
-    )
-    for kw in combined_keywords:
-        esc_kw = html.escape(kw)
-        escaped = re.sub(
-            rf"(?<!\w)({re.escape(esc_kw)})(?!\w)",
-            r'<span class="hl-sec" title="Heuristic Security Indicator">\1</span>',
-            escaped,
-            flags=re.IGNORECASE,
-        )
-
-    # Highlight ML XAI terms that were not already wrapped inside spans
-    token_blacklist = {"urltoken", "emailtoken", "moneytoken", "phonetoken"}
-    xai_clean = [
-        t for t in xai_terms
-        if t and t not in token_blacklist and len(t) >= 3 and " " not in t
-        and t.lower() not in {k.lower() for k in combined_keywords}
-    ]
-    for term in sorted(set(xai_clean), key=len, reverse=True):
-        esc_term = html.escape(term)
-        # Avoid replacing inside HTML tags/attributes
-        escaped = re.sub(
-            rf"(?<!\w)(?![^<]*>)({re.escape(esc_term)})(?!\w)",
-            r'<span class="hl-ml" title="ML Spam-Contributing Term">\1</span>',
-            escaped,
-            flags=re.IGNORECASE,
-        )
-
-    return escaped.replace("\n", "<br>")
+    Positions are found in the original text first. Every piece of text is then escaped
+    exactly once as it is written out, so message content can never become markup.
+    """
+    pieces: list[str] = []
+    position = 0
+    for start, end, kind in find_highlight_spans(raw_text, xai_terms, security_keywords, urls_found):
+        pieces += [
+            html.escape(raw_text[position:start]),
+            _SPAN_OPENING_TAGS[kind],
+            html.escape(raw_text[start:end]),
+            "</span>",
+        ]
+        position = end
+    pieces.append(html.escape(raw_text[position:]))
+    return "".join(pieces).replace("\n", "<br>")

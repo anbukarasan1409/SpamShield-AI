@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 from contextlib import asynccontextmanager
 from typing import Any, Literal
 
@@ -12,6 +13,8 @@ from pydantic import BaseModel, Field, field_validator
 from config import APP_NAME, APP_TAGLINE, APP_VERSION, MAX_MESSAGE_LENGTH
 from database.db_manager import get_active_model_info, get_dashboard_stats, init_db
 from ml_engine.predict import load_model_bundle, predict_batch, predict_message
+
+logger = logging.getLogger(__name__)
 
 
 @asynccontextmanager
@@ -153,9 +156,10 @@ def predict_single(payload: PredictRequest) -> dict[str, Any]:
             detail=str(exc),
         ) from exc
     except Exception as exc:
+        logger.exception("Prediction failed")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Prediction engine error: {exc}",
+            detail="The message could not be analysed.",
         ) from exc
 
 
@@ -182,7 +186,8 @@ def predict_multiple(payload: BatchPredictRequest) -> dict[str, Any]:
             detail=str(exc),
         ) from exc
     except Exception as exc:
+        logger.exception("Batch prediction failed")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Batch prediction engine error: {exc}",
+            detail="The batch could not be analysed.",
         ) from exc

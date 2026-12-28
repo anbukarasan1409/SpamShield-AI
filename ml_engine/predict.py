@@ -6,7 +6,6 @@ import re
 import threading
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlparse
 
 import joblib
 
@@ -24,11 +23,8 @@ from ml_engine.explainability import explain_prediction, render_highlighted_html
 from ml_engine.feature_extraction import extract_lexical_signals
 from ml_engine.preprocessing import clean_text, validate_message_text
 from ml_engine.train import train_default_model
+from ml_engine.urls import find_links
 
-_URL_EXTRACT_RE = re.compile(
-    r"(?:https?://[^\s<>'\"()]+|www\.[^\s<>'\"()]+)",
-    re.IGNORECASE,
-)
 _IP_HOST_RE = re.compile(r"^\d{1,3}(?:\.\d{1,3}){3}$")
 
 _CACHE_LOCK = threading.Lock()
@@ -90,16 +86,18 @@ def analyze_security_heuristics(raw_text: str) -> dict[str, Any]:
     """
     text_lower = raw_text.lower()
 
-    urls_found = list(dict.fromkeys(_URL_EXTRACT_RE.findall(raw_text)))
+    links = {link.text: link for link in find_links(raw_text)}
+    urls_found = list(links)
+    mentions_brand = any(brand in text_lower for brand in BRAND_IMPERSONATION_TOKENS)
     suspicious_url_findings: list[dict[str, str]] = []
     informational_urls: list[str] = []
 
-    for raw_url in urls_found:
-        normalized_url = raw_url if raw_url.lower().startswith(("http://", "https://")) else f"http://{raw_url}"
-        parsed = urlparse(normalized_url)
-        host = (parsed.hostname or "").lower()
+    for raw_url, link in links.items():
+        host = link.host
         reasons: list[str] = []
 
+        if link.malformed:
+            reasons.append("Malformed URL that cannot be parsed reliably")
         if _IP_HOST_RE.match(host):
             reasons.append("Direct IP address URL instead of domain name")
         if host in URL_SHORTENER_DOMAINS:
@@ -108,13 +106,11 @@ def analyze_security_heuristics(raw_text: str) -> dict[str, Any]:
             reasons.append("High-risk or commonly abused top-level domain")
         if "xn--" in host:
             reasons.append("Punycode/IDN domain (potential homograph attack)")
-        if "@" in parsed.netloc:
+        if "@" in link.netloc:
             reasons.append("Embedded '@' credential/redirect trick in URL")
         if host.count(".") >= 3:
             reasons.append("Excessive subdomain depth")
-        if normalized_url.startswith("http://") and any(
-            brand in text_lower for brand in BRAND_IMPERSONATION_TOKENS
-        ):
+        if mentions_brand and raw_url.lower().startswith(("http://", "www.")):
             reasons.append("Unencrypted HTTP link paired with brand reference")
 
         if reasons:

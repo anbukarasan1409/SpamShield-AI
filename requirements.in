@@ -1,0 +1,14 @@
+# Direct runtime dependencies of the legacy application (Streamlit and api/).
+# Edit this file, then regenerate the lock files (see docs/development.md).
+fastapi>=0.115.0
+joblib>=1.4.2
+numpy>=2.0.0
+pandas>=2.2.0
+plotly>=5.24.0
+pydantic>=2.9.0
+requests>=2.32.0
+# The training code uses LogisticRegression(C=...), which scikit-learn 1.14 removes.
+scikit-learn>=1.5.0,<1.14
+# The pages use use_container_width, which Streamlit has announced it will remove.
+streamlit>=1.39.0,<1.70
+uvicorn>=0.32.0
