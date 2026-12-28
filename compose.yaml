@@ -1,0 +1,87 @@
+# The whole platform for local use: `docker compose up --build`, then open http://localhost:3000.
+# Ports are published on this computer only. This file is not a production deployment.
+
+name: spamshield
+
+x-hardening: &hardening
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  restart: unless-stopped
+
+x-backend: &backend
+  <<: *hardening
+  image: spamshield-backend
+  build:
+    context: .
+    dockerfile: backend/Dockerfile
+  environment: &backend-environment
+    SPAMSHIELD_DATABASE_URL: postgresql+psycopg://spamshield:${POSTGRES_PASSWORD:-spamshield}@postgres:5432/spamshield
+    SPAMSHIELD_REDIS_URL: redis://redis:6379/0
+    SPAMSHIELD_LOG_LEVEL: ${SPAMSHIELD_LOG_LEVEL:-INFO}
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: spamshield
+      POSTGRES_DB: spamshield
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-spamshield}
+    ports: ["127.0.0.1:${POSTGRES_PORT:-5432}:5432"]
+    volumes: [postgres-data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "spamshield", "-h", "127.0.0.1"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+
+  redis:
+    image: redis:8-alpine
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    ports: ["127.0.0.1:${REDIS_PORT:-6379}:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    restart: unless-stopped
+
+  migrate:
+    <<: *backend
+    command: ["alembic", "upgrade", "head"]
+    restart: "no"
+    healthcheck: { disable: true }
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  api:
+    <<: *backend
+    ports: ["127.0.0.1:${API_PORT:-8000}:8000"]
+    volumes: [models:/models]
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+
+  worker:
+    <<: *backend
+    # --beat runs the scheduler inside the worker, which is only correct for a single worker.
+    command: ["celery", "-A", "spamshield.worker", "worker", "--beat", "--schedule", "/tmp/beat", "--concurrency", "2"]
+    healthcheck: { disable: true }
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+
+  web:
+    <<: *hardening
+    build: web
+    environment:
+      SPAMSHIELD_API_URL: http://api:8000
+    ports: ["127.0.0.1:${WEB_PORT:-3000}:3000"]
+    depends_on:
+      api: { condition: service_healthy }
+
+volumes:
+  postgres-data:
+  models:

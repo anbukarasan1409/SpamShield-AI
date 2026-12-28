@@ -1,0 +1,11 @@
+# Allow only what the images need, so that secrets and local data cannot slip in.
+*
+!backend/pyproject.toml
+!backend/uv.lock
+!backend/alembic.ini
+!backend/migrations
+!backend/src
+!config.py
+!database/*.py
+!ml_engine
+**/__pycache__
