@@ -5,7 +5,11 @@
 [![FastAPI](https://img.shields.io/badge/API-FastAPI-10b981.svg)](https://fastapi.tiangolo.com/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-f59e0b.svg)](LICENSE)
 
-**SpamShield AI** is a full-stack cybersecurity and machine learning threat analytics platform designed to detect SMS and Email spam, phishing attempts, and financial scams with transparent Explainable AI (XAI), separate heuristic URL/domain intelligence, SQLite audit persistence, and a production-ready FastAPI REST service.
+**SpamShield AI** is a full-stack cybersecurity and machine learning threat analytics platform designed to detect SMS and Email spam, phishing attempts, and financial scams with transparent Explainable AI (XAI), separate heuristic URL/domain checks, SQLite audit persistence, and a FastAPI REST service.
+
+> **Project status:** SpamShield AI is being developed into an open-source threat investigation platform. This README describes the application as it works today. See the [roadmap](docs/roadmap/README.md) for what is planned and the [audit findings](docs/architecture/audit-findings.md) for known limitations.
+>
+> The current application has no authentication and stores analysed messages by default. Run it on a trusted machine and do not expose it to the internet.
 
 ---
 
@@ -15,7 +19,7 @@ SMS phishing (*smishing*) and malicious email campaigns continue to grow in soph
 
 ## 2. Objectives
 
-- Build an end-to-end spam detection platform with zero data leakage between training and evaluation splits.
+- Build an end-to-end spam detection platform that splits data before fitting any features. Duplicate messages are not yet removed, so some test messages also appear in training ([details](docs/architecture/audit-findings.md#machine-learning)).
 - Automatically train, compare, and select between **Logistic Regression** and **Multinomial Naive Bayes** using TF-IDF unigrams and bigrams.
 - Clearly separate **ML predictions** from **heuristic cybersecurity indicators** (URL patterns, urgency cues, financial scam triggers) so benign URLs are never blindly classified as malicious.
 - Provide **Explainable AI (XAI)** term contributions and highlighted text inspection.
@@ -50,7 +54,7 @@ SMS phishing (*smishing*) and malicious email campaigns continue to grow in soph
 │   ┌─────────────────────┐   ┌───────────────────┐   ┌────────────────┐  │
 │   │ Preprocessing &     │   │ TF-IDF + ML Model │   │ Heuristic Sec. │  │
 │   │ Normalization       │──▶│ (LR / Naive Bayes)│   │ URL & Keyword  │  │
-│   │ (NLTK + Regex)      │   │ + XAI Attribution │   │ Analyzer       │  │
+│   │ (Regex + Unicode)   │   │ + XAI Attribution │   │ Analyzer       │  │
 │   └─────────────────────┘   └─────────┬─────────┘   └───────┬────────┘  │
 └───────────────────────────────────────┼─────────────────────┼───────────┘
                                         │                     │
@@ -68,7 +72,7 @@ SMS phishing (*smishing*) and malicious email campaigns continue to grow in soph
 
 - **Language:** Python 3.11+
 - **Frontend UI:** Streamlit, Custom CSS (Dark Navy Glassmorphism), Plotly
-- **Machine Learning & NLP:** Scikit-learn, NLTK, TF-IDF Vectorizer, Logistic Regression, Multinomial Naive Bayes, Joblib
+- **Machine Learning & NLP:** Scikit-learn, TF-IDF Vectorizer, Logistic Regression, Multinomial Naive Bayes, Joblib
 - **Data Processing:** Pandas, NumPy
 - **Backend API:** FastAPI, Uvicorn, Pydantic
 - **Database:** SQLite (parameterized SQL)
@@ -102,7 +106,7 @@ SpamShield-AI/
 │   ├── preprocessing.py          # Text cleaning, validation, dataset normalization
 │   ├── feature_extraction.py     # TF-IDF (unigrams/bigrams) & lexical telemetry
 │   ├── evaluation.py             # Accuracy, Precision, Recall, F1, Confusion Matrix
-│   ├── train.py                  # Leak-free split, CV selection, Joblib training
+│   ├── train.py                  # Split, CV selection, Joblib training
 │   ├── explainability.py         # Local term contribution XAI & HTML highlighter
 │   └── predict.py                # Unified ML inference + distinct security heuristics
 │
@@ -129,6 +133,11 @@ SpamShield-AI/
 │   ├── charts.py                 # Plotly dark-mode visualizations
 │   └── helpers.py                # CSS theme, KPI cards, sample scenarios
 │
+├── docs/
+│   ├── architecture/             # Current state, audit, baseline, target
+│   ├── decisions/                # Architecture decision records
+│   └── roadmap/                  # Phased plan
+│
 └── tests/
     ├── __init__.py
     ├── test_preprocessing.py     # Preprocessing & dataset normalization tests
@@ -141,9 +150,9 @@ SpamShield-AI/
 
 1. **Dataset Acquisition**: On initialization, SpamShield AI attempts to download the public **UCI SMS Spam Collection Dataset** (5,574 real labeled SMS messages: 4,827 legitimate and 747 spam). If the environment is offline, it falls back transparently to a clearly labeled 70-sample **Demonstration Fallback Dataset** (`dataset/demo_sms_spam.csv`).
 2. **Preprocessing**: Decodes HTML entities, normalizes Unicode, lowercases text, maps URLs/emails/currency/phone patterns to semantic tokens, removes unnecessary punctuation, and normalizes whitespace.
-3. **Leak-Free Splitting**: Stratified 80/20 train/test split is performed *before* fitting `TfidfVectorizer(ngram_range=(1, 2), sublinear_tf=True)`.
+3. **Split Before Fitting**: Stratified 80/20 train/test split is performed *before* fitting `TfidfVectorizer(ngram_range=(1, 2), sublinear_tf=True)`.
 4. **Model Comparison & Selection**: Evaluates **Logistic Regression** (`class_weight="balanced"`) and **Multinomial Naive Bayes** using 5-fold stratified cross-validation on `X_train` to select the winner by validation F1-score, then reports unbiased metrics on held-out `X_test`.
-5. **Retraining**: Any labeled CSV uploaded through **Model Intelligence** undergoes the same leak-free pipeline and hot-reloads the active Joblib artifact.
+5. **Retraining**: Any labeled CSV uploaded through **Model Intelligence** undergoes the same pipeline and hot-reloads the active Joblib artifact.
 
 ---
 
@@ -191,7 +200,9 @@ uvicorn api.main:app --host 0.0.0.0 --port 8000
 - Batch Predict: `POST http://localhost:8000/predict/batch`
 
 ### Execute Pytest Suite
+Train a model first. On a fresh clone without one, `test_fastapi_endpoints` fails.
 ```bash
+python -m ml_engine.train
 pytest -v
 ```
 
@@ -199,17 +210,18 @@ pytest -v
 
 ## 9. Screenshots
 
-*(Add screenshots of your running deployment here after capture)*
-- Overview Dashboard (`docs/screenshots/dashboard.png`)
-- Smart Detection with XAI (`docs/screenshots/smart_detection.png`)
-- Model Intelligence & Confusion Matrix (`docs/screenshots/model_intelligence.png`)
+Screenshots will be added with the new interface.
 
-## 10. Future Enhancements
+## 10. Project Documentation
 
-- Transformer-based contextual embeddings (e.g., DistilBERT) alongside TF-IDF ensembles.
-- Live URL reputation / WHOIS domain age lookup integration.
-- Multi-user authentication and role-based SOC workspaces.
-- Docker Compose deployment for Streamlit + FastAPI + reverse proxy.
+| Document | Contents |
+|---|---|
+| [Current state](docs/architecture/current-state.md) | How the application works today |
+| [Audit findings](docs/architecture/audit-findings.md) | Known security issues, defects and technical debt |
+| [Test baseline](docs/architecture/test-baseline.md) | Test, lint and model results to compare against |
+| [Target architecture](docs/architecture/target-architecture.md) | Where the platform is heading |
+| [Decision records](docs/decisions/README.md) | Main technical decisions and their reasons |
+| [Roadmap](docs/roadmap/README.md) | Phases, order and open items |
 
 ## 11. Contribution Guidelines
 
@@ -217,7 +229,7 @@ Contributions are welcome! To contribute:
 1. Fork the repository and create a feature branch (`git checkout -b feat/your-feature`).
 2. Follow PEP 8 style guidelines and keep functions modular with type hints.
 3. Add or update `pytest` tests in `tests/` for any new functionality.
-4. Run `pytest -v` and ensure all tests pass before opening a Pull Request.
+4. Train a model with `python -m ml_engine.train`, then run `pytest -v` and ensure all tests pass before opening a Pull Request.
 5. Never commit virtual environments (`.venv/`), SQLite databases (`*.db`), or secrets.
 
 ## 12. License
