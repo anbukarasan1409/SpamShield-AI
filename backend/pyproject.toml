@@ -1,0 +1,105 @@
+[project]
+name = "spamshield"
+version = "2.0.0.dev0"
+description = "SpamShield AI platform backend"
+requires-python = ">=3.12"
+license = "MIT"
+dependencies = [
+    "alembic>=1.20",
+    "celery[redis]>=5.7",
+    "fastapi>=0.169",
+    "psycopg[binary]>=3.3",
+    "pydantic>=2.14",
+    "pydantic-settings>=2.16",
+    "redis>=6",
+    "sqlalchemy>=2.1",
+    "uvicorn>=0.58",
+    # Needed only by the adapter over the legacy detection code (ADR-0002).
+    "joblib>=1.6",
+    "numpy>=2.5",
+    "pandas>=3.1",
+    "requests>=2.34",
+    "scikit-learn>=1.10,<1.14",
+]
+
+[dependency-groups]
+dev = [
+    "httpx2>=2.18",
+    "import-linter>=2.18",
+    "mypy>=1.18",
+    "pytest>=9.2",
+    "ruff>=0.17",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/spamshield"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra --strict-markers"
+filterwarnings = [
+    "error",
+    # scikit-learn 1.10 deprecates LogisticRegression(C=...), used by the legacy training code.
+    "ignore:'C' was deprecated:FutureWarning",
+]
+markers = ["services: needs PostgreSQL and Redis"]
+
+[tool.ruff]
+line-length = 110
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S", "SIM", "RUF", "PT", "PTH", "DTZ", "LOG", "G", "T20"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S101"]
+"tests/conftest.py" = ["E402"]  # sets the environment before importing the application
+"src/spamshield/detection/legacy.py" = ["E402"]  # adds the legacy path before importing from it
+"src/spamshield/detection/demo_model.py" = ["T20"]  # a command-line tool
+
+[tool.mypy]
+strict = true
+packages = ["spamshield"]
+plugins = ["pydantic.mypy"]
+
+[[tool.mypy.overrides]]
+module = ["celery.*", "joblib.*", "pandas.*", "ml_engine.*"]
+ignore_missing_imports = true
+follow_imports = "skip"
+
+[tool.importlinter]
+root_package = "spamshield"
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "Only the adapter imports legacy packages"
+type = "forbidden"
+source_modules = [
+    "spamshield.core",
+    "spamshield.system",
+    "spamshield.main",
+    "spamshield.worker",
+    "spamshield.detection.demo_model",
+    "spamshield.detection.router",
+    "spamshield.detection.schemas",
+]
+forbidden_modules = ["ml_engine"]
+allow_indirect_imports = true
+
+[[tool.importlinter.contracts]]
+name = "Feature modules do not depend on each other"
+type = "independence"
+modules = ["spamshield.system", "spamshield.detection"]
+
+[[tool.importlinter.contracts]]
+name = "Core does not depend on features or entry points"
+type = "layers"
+layers = [
+    "spamshield.main | spamshield.worker",
+    "spamshield.system | spamshield.detection",
+    "spamshield.core",
+]

@@ -46,3 +46,16 @@ htmlcov/
 
 # Streamlit local secrets
 .streamlit/secrets.toml
+!.env.example
+
+# Tool caches and local worker state
+.mypy_cache/
+.ruff_cache/
+.import_linter_cache/
+celerybeat-schedule*
+
+# Frontend
+node_modules/
+.next/
+web/coverage/
+*.tsbuildinfo
